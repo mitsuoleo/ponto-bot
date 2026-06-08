@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: pontobot_db
+    environment:
+      POSTGRES_USER: pontobot
+      POSTGRES_PASSWORD: pontobot
+      POSTGRES_DB: pontobot_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pontobot"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pontobot_api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://pontobot:pontobot@db:5432/pontobot_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pontobot_bot
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://pontobot:pontobot@db:5432/pontobot_db
+      API_BASE_URL: http://api:8000
+    depends_on:
+      - api
+    command: python -m bot.main
+
+volumes:
+  postgres_data:

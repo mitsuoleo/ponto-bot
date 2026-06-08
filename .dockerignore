@@ -1,0 +1,12 @@
+.env
+.git
+.pytest_cache
+.venv
+.venv-codex
+.codex
+.superpowers
+__pycache__
+*.pyc
+htmlcov
+frontend/node_modules
+frontend/dist
