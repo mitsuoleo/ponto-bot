@@ -206,6 +206,8 @@ def _format_interval_guidance(punch_type: str, timestamp: datetime, work_day: di
 
 
 class PontoCog(commands.Cog):
+    admin = app_commands.Group(name="admin", description="Comandos administrativos")
+
     def __init__(
         self,
         bot: commands.Bot,
@@ -340,7 +342,7 @@ class PontoCog(commands.Cog):
         await interaction.followup.send("Voce nao tem permissao para usar comandos administrativos.", ephemeral=True)
         return False
 
-    @app_commands.command(name="admin_hoje", description="Admin: mostra o ponto de um usuario hoje")
+    @admin.command(name="hoje", description="Mostra o ponto de um usuario hoje")
     async def admin_hoje(self, interaction: discord.Interaction, usuario: discord.User):
         await interaction.response.defer(ephemeral=True)
         if not await self._require_admin(interaction):
@@ -354,7 +356,7 @@ class PontoCog(commands.Cog):
 
         await interaction.followup.send(f"{usuario.display_name}\n{format_today(payload)}", ephemeral=True)
 
-    @app_commands.command(name="admin_resumo", description="Admin: mostra resumo de um usuario")
+    @admin.command(name="resumo", description="Mostra resumo de um usuario")
     @app_commands.choices(periodo=PERIOD_CHOICES)
     async def admin_resumo(
         self,
@@ -374,7 +376,7 @@ class PontoCog(commands.Cog):
 
         await interaction.followup.send(f"{usuario.display_name}\n{format_summary(payload)}", ephemeral=True)
 
-    @app_commands.command(name="admin_corrigir", description="Admin: corrige uma batida de outro usuario")
+    @admin.command(name="corrigir", description="Corrige uma batida de outro usuario")
     @app_commands.choices(tipo=PUNCH_CHOICES)
     @app_commands.describe(data="Data no formato DD/MM/AAAA", horario="Horario no formato HH:MM")
     async def admin_corrigir(
@@ -408,7 +410,7 @@ class PontoCog(commands.Cog):
             ephemeral=True,
         )
 
-    @app_commands.command(name="admin_exportar", description="Admin: exporta relatorio mensal de um usuario")
+    @admin.command(name="exportar", description="Exporta relatorio mensal de um usuario")
     async def admin_exportar(
         self,
         interaction: discord.Interaction,
