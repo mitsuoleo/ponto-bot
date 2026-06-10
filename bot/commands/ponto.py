@@ -130,6 +130,11 @@ def format_summary(payload: dict) -> str:
     return "\n".join(lines)
 
 
+def is_admin_user(discord_id: str) -> bool:
+    admin_ids = {item.strip() for item in settings.ADMIN_DISCORD_IDS.split(",") if item.strip()}
+    return discord_id in admin_ids
+
+
 def parse_correction_time(horario: str, now_provider=None) -> str:
     parts = horario.strip().split(":")
     if len(parts) != 2 or not all(part.isdigit() for part in parts):
@@ -146,6 +151,21 @@ def parse_correction_time(horario: str, now_provider=None) -> str:
         now = datetime.fromisoformat(now.replace("Z", "+00:00"))
     now = now.astimezone(SAO_PAULO_TZ)
     corrected = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return corrected.isoformat()
+
+
+def parse_admin_correction_datetime(data: str, horario: str) -> str:
+    try:
+        day, month, year = [int(part) for part in data.strip().split("/")]
+        parts = horario.strip().split(":")
+        if len(parts) != 2 or not all(part.isdigit() for part in parts):
+            raise ValueError
+        hour = int(parts[0])
+        minute = int(parts[1])
+        corrected = datetime(year, month, day, hour, minute, tzinfo=SAO_PAULO_TZ)
+    except ValueError as error:
+        raise ValueError("Use a data no formato DD/MM/AAAA e horario no formato HH:MM.") from error
+
     return corrected.isoformat()
 
 
@@ -313,6 +333,108 @@ class PontoCog(commands.Cog):
             return
 
         await interaction.followup.send(f"Correção registrada. {format_today(payload)}", ephemeral=True)
+
+    async def _require_admin(self, interaction: discord.Interaction) -> bool:
+        if is_admin_user(str(interaction.user.id)):
+            return True
+        await interaction.followup.send("Voce nao tem permissao para usar comandos administrativos.", ephemeral=True)
+        return False
+
+    @app_commands.command(name="admin_hoje", description="Admin: mostra o ponto de um usuario hoje")
+    async def admin_hoje(self, interaction: discord.Interaction, usuario: discord.User):
+        await interaction.response.defer(ephemeral=True)
+        if not await self._require_admin(interaction):
+            return
+
+        try:
+            payload = await self.api_client.get_today(discord_id=str(usuario.id))
+        except PontoApiError as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+            return
+
+        await interaction.followup.send(f"{usuario.display_name}\n{format_today(payload)}", ephemeral=True)
+
+    @app_commands.command(name="admin_resumo", description="Admin: mostra resumo de um usuario")
+    @app_commands.choices(periodo=PERIOD_CHOICES)
+    async def admin_resumo(
+        self,
+        interaction: discord.Interaction,
+        usuario: discord.User,
+        periodo: app_commands.Choice[str],
+    ):
+        await interaction.response.defer(ephemeral=True)
+        if not await self._require_admin(interaction):
+            return
+
+        try:
+            payload = await self.api_client.get_summary(discord_id=str(usuario.id), period=periodo.value)
+        except PontoApiError as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+            return
+
+        await interaction.followup.send(f"{usuario.display_name}\n{format_summary(payload)}", ephemeral=True)
+
+    @app_commands.command(name="admin_corrigir", description="Admin: corrige uma batida de outro usuario")
+    @app_commands.choices(tipo=PUNCH_CHOICES)
+    @app_commands.describe(data="Data no formato DD/MM/AAAA", horario="Horario no formato HH:MM")
+    async def admin_corrigir(
+        self,
+        interaction: discord.Interaction,
+        usuario: discord.User,
+        tipo: app_commands.Choice[str],
+        data: str,
+        horario: str,
+    ):
+        await interaction.response.defer(ephemeral=True)
+        if not await self._require_admin(interaction):
+            return
+
+        try:
+            timestamp = parse_admin_correction_datetime(data, horario)
+            payload = await self.api_client.correct_punch(
+                discord_id=str(usuario.id),
+                punch_type=tipo.value,
+                timestamp=timestamp,
+            )
+        except ValueError as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+            return
+        except PontoApiError as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+            return
+
+        await interaction.followup.send(
+            f"Correcao registrada para {usuario.display_name}. {format_today(payload)}",
+            ephemeral=True,
+        )
+
+    @app_commands.command(name="admin_exportar", description="Admin: exporta relatorio mensal de um usuario")
+    async def admin_exportar(
+        self,
+        interaction: discord.Interaction,
+        usuario: discord.User,
+        mes: app_commands.Range[int, 1, 12],
+        ano: app_commands.Range[int, 2000, 2100],
+    ):
+        await interaction.response.defer(ephemeral=True)
+        if not await self._require_admin(interaction):
+            return
+
+        try:
+            filename, content = await self.api_client.export_monthly(
+                discord_id=str(usuario.id),
+                year=ano,
+                month=mes,
+            )
+        except PontoApiError as error:
+            await interaction.followup.send(str(error), ephemeral=True)
+            return
+
+        await interaction.followup.send(
+            f"Relatorio mensal de {usuario.display_name} gerado.",
+            file=discord.File(BytesIO(content), filename=filename),
+            ephemeral=True,
+        )
 
 
 async def setup(bot: commands.Bot):

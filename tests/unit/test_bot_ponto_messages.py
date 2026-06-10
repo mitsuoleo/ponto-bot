@@ -4,6 +4,8 @@ from bot.commands.ponto import (
     format_ponto_success,
     format_summary,
     format_today,
+    is_admin_user,
+    parse_admin_correction_datetime,
     parse_correction_time,
 )
 
@@ -158,6 +160,26 @@ def test_parse_correction_time_rejects_invalid_format():
         assert str(error) == "Use o formato HH:MM, por exemplo 09:05."
     else:
         raise AssertionError("Expected ValueError")
+
+
+def test_parse_admin_correction_datetime_accepts_date_and_time():
+    result = parse_admin_correction_datetime("08/06/2026", "14:02")
+
+    assert result == "2026-06-08T14:02:00-03:00"
+
+
+def test_parse_admin_correction_datetime_rejects_invalid_date():
+    try:
+        parse_admin_correction_datetime("2026-06-08", "14:02")
+    except ValueError as error:
+        assert str(error) == "Use a data no formato DD/MM/AAAA e horario no formato HH:MM."
+    else:
+        raise AssertionError("Expected ValueError")
+
+
+def test_is_admin_user_accepts_configured_discord_id():
+    assert is_admin_user("100") is True
+    assert is_admin_user("999") is False
 
 
 def test_format_summary_for_month():

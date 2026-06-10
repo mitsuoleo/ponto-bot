@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     BREAK_MINUTES: int = 20
     END_OF_DAY_REMINDER_TIME: str = "14:00"
     END_OF_DAY_REMINDER_GRACE_MINUTES: int = 0
+    ADMIN_DISCORD_IDS: str = ""
 
     ALLOWED_ORIGINS: List[str] = ["http://localhost:3000"]
 
