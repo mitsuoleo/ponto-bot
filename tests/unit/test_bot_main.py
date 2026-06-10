@@ -20,4 +20,5 @@ async def test_bot_loads_admin_command_group():
     subcommand_names = {command.name for command in admin.commands}
 
     assert "admin" in command_names
+    assert "meu_id" in command_names
     assert {"hoje", "resumo", "corrigir", "exportar"} <= subcommand_names

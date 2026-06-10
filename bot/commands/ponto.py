@@ -264,6 +264,10 @@ class PontoCog(commands.Cog):
 
         await interaction.followup.send(format_history(payload), ephemeral=True)
 
+    @app_commands.command(name="meu_id", description="Mostra seu ID do Discord")
+    async def meu_id(self, interaction: discord.Interaction):
+        await interaction.response.send_message(f"Seu ID do Discord: {interaction.user.id}", ephemeral=True)
+
     @app_commands.command(name="resumo", description="Mostra o resumo da semana ou do mes")
     @app_commands.choices(periodo=PERIOD_CHOICES)
     async def resumo(
@@ -339,7 +343,10 @@ class PontoCog(commands.Cog):
     async def _require_admin(self, interaction: discord.Interaction) -> bool:
         if is_admin_user(str(interaction.user.id)):
             return True
-        await interaction.followup.send("Voce nao tem permissao para usar comandos administrativos.", ephemeral=True)
+        await interaction.followup.send(
+            f"Voce nao tem permissao para usar comandos administrativos. ID detectado: {interaction.user.id}",
+            ephemeral=True,
+        )
         return False
 
     @admin.command(name="hoje", description="Mostra o ponto de um usuario hoje")
